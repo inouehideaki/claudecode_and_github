@@ -6,81 +6,248 @@
 <title>漢字読みクイズ</title>
 <style>
   :root {
-    --bg: #f6f4ef;
-    --card: #ffffff;
-    --ink: #2b2b2b;
-    --muted: #6b6b6b;
-    --accent: #b0413e;
-    --ok: #2e7d4f;
-    --ng: #c0392b;
-    --line: #e2ddd3;
+    --paper: #f4eee2;
+    --paper-deep: #ebe2d0;
+    --card: #fbf8f1;
+    --ink: #1f1d1a;
+    --muted: #7a7266;
+    --shu: #c23a2b;        /* 朱 */
+    --shu-soft: #f3dcd6;
+    --matcha: #4f6b3a;     /* 抹茶 */
+    --matcha-soft: #e1e8d6;
+    --line: #d8cdb8;
+    --serif: "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+    --sans: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--bg);
     color: var(--ink);
-    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+    font-family: var(--sans);
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding: 24px 16px;
+    padding: 40px 16px;
+    background-color: var(--paper);
+    /* 和紙のような淡い繊維模様 */
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,.6), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(194,58,43,.05), transparent 45%),
+      repeating-linear-gradient(115deg, rgba(120,100,70,.025) 0 2px, transparent 2px 7px);
   }
   main {
+    position: relative;
     width: 100%;
     max-width: 480px;
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 28px 24px;
+    border-radius: 4px;
+    padding: 36px 28px 32px;
+    box-shadow: 0 1px 0 #fff inset, 0 12px 32px -18px rgba(60,40,20,.35);
   }
-  h1 { margin: 0 0 4px; font-size: 1.6rem; text-align: center; }
-  .sub { margin: 0 0 24px; color: var(--muted); text-align: center; font-size: .95rem; }
-  .levels { display: grid; gap: 12px; }
+  /* 上端の朱の帯 */
+  main::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 28px; right: 28px;
+    height: 3px;
+    background: var(--shu);
+  }
+
+  /* 見出し */
+  .title { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 6px; }
+  .hanko {
+    display: inline-grid;
+    place-items: center;
+    width: 44px; height: 44px;
+    border: 2px solid var(--shu);
+    border-radius: 6px;
+    color: var(--shu);
+    font-family: var(--serif);
+    font-weight: bold;
+    font-size: 1.5rem;
+    transform: rotate(-6deg);
+    flex: none;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 1.75rem;
+    letter-spacing: .12em;
+    text-align: center;
+  }
+  .sub {
+    margin: 0 0 28px;
+    color: var(--muted);
+    text-align: center;
+    font-size: .9rem;
+    letter-spacing: .05em;
+  }
+
+  /* ボタン共通 */
   button {
     font: inherit;
     cursor: pointer;
-    border-radius: 10px;
+    border-radius: 4px;
     border: 1px solid var(--line);
     background: #fff;
     color: var(--ink);
     padding: 14px 16px;
     font-size: 1.05rem;
+    transition: background .15s, border-color .15s, transform .1s, color .15s;
   }
-  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; }
   button:disabled { cursor: default; }
-  .level-btn { text-align: left; }
-  .level-btn small { display: block; color: var(--muted); font-size: .85rem; margin-top: 2px; }
-  .primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; }
-  .primary:hover:not(:disabled) { opacity: .9; }
-  .status { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 24px; }
-  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
-  .kanji {
-    font-family: "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
-    font-size: 4rem;
-    text-align: center;
-    margin: 8px 0 24px;
+
+  /* レベル選択 */
+  .levels { display: grid; gap: 12px; }
+  .level-btn {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    text-align: left;
+    padding: 14px 18px;
+    background: var(--card);
+  }
+  .level-btn:hover:not(:disabled) { background: #fff; }
+  .lv-mark {
+    display: grid;
+    place-items: center;
+    width: 48px; height: 48px;
+    flex: none;
+    border-radius: 50%;
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    background: var(--paper-deep);
+    color: var(--ink);
+    transition: background .15s, color .15s;
+  }
+  .level-btn:hover .lv-mark { background: var(--shu); color: #fff; }
+  .lv-text { font-family: var(--serif); font-size: 1.15rem; letter-spacing: .08em; }
+  .lv-text small {
+    display: block;
+    font-family: var(--sans);
+    color: var(--muted);
+    font-size: .82rem;
+    letter-spacing: 0;
+    margin-top: 2px;
+  }
+
+  .primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--card);
+    width: 100%;
+    letter-spacing: .2em;
+  }
+  .primary:hover:not(:disabled) { background: var(--shu); border-color: var(--shu); }
+
+  /* 進行状況 */
+  .status {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--muted);
+    font-size: .85rem;
+    margin-bottom: 10px;
+  }
+  #level-name {
+    font-family: var(--serif);
+    color: var(--shu);
+    border: 1px solid var(--shu);
+    padding: 1px 10px;
+    border-radius: 2px;
     letter-spacing: .1em;
   }
+  .bar { height: 2px; background: var(--line); overflow: hidden; margin-bottom: 24px; }
+  .bar > div { height: 100%; background: var(--shu); width: 0; transition: width .4s ease; }
+
+  /* 出題の札(習字用紙風の十字ガイド) */
+  .kanji {
+    font-family: var(--serif);
+    font-size: clamp(2.6rem, 13vw, 4.4rem);
+    text-align: center;
+    margin: 0 5px 24px;
+    padding: 34px 12px;
+    letter-spacing: .12em;
+    word-break: keep-all;
+    background:
+      linear-gradient(#efe8da, #efe8da) center / 100% 1px no-repeat,
+      linear-gradient(#efe8da, #efe8da) center / 1px 100% no-repeat,
+      #fff;
+    border: 1px solid var(--line);
+    outline: 1px solid var(--line);
+    outline-offset: 4px;
+  }
+
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .choice.correct { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .choice.wrong { background: var(--ng); border-color: var(--ng); color: #fff; }
-  .feedback { min-height: 72px; margin: 20px 0 16px; text-align: center; }
-  .feedback .result { font-weight: bold; font-size: 1.1rem; }
-  .feedback .result.ok { color: var(--ok); }
-  .feedback .result.ng { color: var(--ng); }
-  .feedback .meaning { color: var(--muted); margin-top: 4px; font-size: .95rem; }
-  .score { font-size: 3rem; text-align: center; margin: 8px 0; font-weight: bold; color: var(--accent); }
-  .comment { text-align: center; margin-bottom: 20px; }
-  .review { list-style: none; padding: 0; margin: 0 0 24px; border-top: 1px solid var(--line); }
-  .review li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
-  .review .w { font-family: "Hiragino Mincho ProN", "Noto Serif JP", serif; font-size: 1.2rem; }
+  .choice { background: var(--card); font-size: 1.05rem; padding: 16px 12px; }
+  .choice:hover:not(:disabled) { background: #fff; }
+  .choice:disabled:not(.correct):not(.wrong) { opacity: .5; }
+  .choice.correct { background: var(--matcha); border-color: var(--matcha); color: #fff; opacity: 1; }
+  .choice.wrong { background: var(--shu); border-color: var(--shu); color: #fff; opacity: 1; }
+
+  /* 答え合わせ */
+  .feedback { min-height: 76px; margin: 22px 0 16px; text-align: center; }
+  .feedback .result {
+    font-family: var(--serif);
+    font-weight: bold;
+    font-size: 1.25rem;
+    letter-spacing: .15em;
+  }
+  .feedback .result.ok { color: var(--matcha); }
+  .feedback .result.ng { color: var(--shu); }
+  .feedback .meaning {
+    display: inline-block;
+    color: var(--ink);
+    margin-top: 8px;
+    font-size: .92rem;
+    padding: 6px 12px;
+    background: var(--paper);
+    border-left: 3px solid var(--line);
+    text-align: left;
+  }
+
+  /* 結果 */
+  .score {
+    display: grid;
+    place-items: center;
+    width: 140px; height: 140px;
+    margin: 20px auto 14px;
+    border: 3px double var(--shu);
+    border-radius: 50%;
+    font-family: var(--serif);
+    font-size: 2.3rem;
+    font-weight: bold;
+    color: var(--shu);
+    transform: rotate(-5deg);
+  }
+  .comment { text-align: center; margin-bottom: 24px; font-family: var(--serif); letter-spacing: .05em; }
+  .review { list-style: none; padding: 0; margin: 0 0 24px; border-top: 1px solid var(--ink); }
+  .review li {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 6px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .review .w { font-family: var(--serif); font-size: 1.2rem; }
   .review .r { color: var(--muted); }
-  .review .mark.ok { color: var(--ok); }
-  .review .mark.ng { color: var(--ng); }
+  .review .mark { font-family: var(--serif); font-weight: bold; font-size: 1.1rem; }
+  .review .mark.ok { color: var(--matcha); }
+  .review .mark.ng { color: var(--shu); }
   .actions { display: grid; gap: 10px; }
+  .actions button:not(.primary) { background: transparent; }
+
+  @media (max-width: 380px) {
+    main { padding: 30px 18px 26px; }
+    main::before { left: 18px; right: 18px; }
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -88,12 +255,12 @@
 <main>
   <!-- スタート画面 -->
   <section id="start">
-    <h1>漢字読みクイズ</h1>
+    <div class="title"><span class="hanko" aria-hidden="true">読</span><h1>漢字読みクイズ</h1></div>
     <p class="sub">漢字の正しい読み方を4つの中から選ぼう</p>
     <div class="levels">
-      <button class="level-btn" data-level="easy">初級<small>身近なことば</small></button>
-      <button class="level-btn" data-level="normal">中級<small>特別な読み方をすることば</small></button>
-      <button class="level-btn" data-level="hard">上級<small>大人でも迷う難読漢字</small></button>
+      <button class="level-btn" data-level="easy"><span class="lv-mark" aria-hidden="true">初</span><span class="lv-text">初級<small>身近なことば</small></span></button>
+      <button class="level-btn" data-level="normal"><span class="lv-mark" aria-hidden="true">中</span><span class="lv-text">中級<small>特別な読み方をすることば</small></span></button>
+      <button class="level-btn" data-level="hard"><span class="lv-mark" aria-hidden="true">上</span><span class="lv-text">上級<small>大人でも迷う難読漢字</small></span></button>
     </div>
   </section>
 
