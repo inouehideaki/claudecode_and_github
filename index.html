@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漢字読みクイズ</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --muted: #6b6b6b;
+    --accent: #b0413e;
+    --ok: #2e7d4f;
+    --ng: #c0392b;
+    --line: #e2ddd3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+  }
+  main {
+    width: 100%;
+    max-width: 480px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 24px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; text-align: center; }
+  .sub { margin: 0 0 24px; color: var(--muted); text-align: center; font-size: .95rem; }
+  .levels { display: grid; gap: 12px; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    padding: 14px 16px;
+    font-size: 1.05rem;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { cursor: default; }
+  .level-btn { text-align: left; }
+  .level-btn small { display: block; color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; }
+  .primary:hover:not(:disabled) { opacity: .9; }
+  .status { display: flex; justify-content: space-between; color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 24px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .kanji {
+    font-family: "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
+    font-size: 4rem;
+    text-align: center;
+    margin: 8px 0 24px;
+    letter-spacing: .1em;
+  }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice.correct { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .choice.wrong { background: var(--ng); border-color: var(--ng); color: #fff; }
+  .feedback { min-height: 72px; margin: 20px 0 16px; text-align: center; }
+  .feedback .result { font-weight: bold; font-size: 1.1rem; }
+  .feedback .result.ok { color: var(--ok); }
+  .feedback .result.ng { color: var(--ng); }
+  .feedback .meaning { color: var(--muted); margin-top: 4px; font-size: .95rem; }
+  .score { font-size: 3rem; text-align: center; margin: 8px 0; font-weight: bold; color: var(--accent); }
+  .comment { text-align: center; margin-bottom: 20px; }
+  .review { list-style: none; padding: 0; margin: 0 0 24px; border-top: 1px solid var(--line); }
+  .review li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .review .w { font-family: "Hiragino Mincho ProN", "Noto Serif JP", serif; font-size: 1.2rem; }
+  .review .r { color: var(--muted); }
+  .review .mark.ok { color: var(--ok); }
+  .review .mark.ng { color: var(--ng); }
+  .actions { display: grid; gap: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- スタート画面 -->
+  <section id="start">
+    <h1>漢字読みクイズ</h1>
+    <p class="sub">漢字の正しい読み方を4つの中から選ぼう</p>
+    <div class="levels">
+      <button class="level-btn" data-level="easy">初級<small>身近なことば</small></button>
+      <button class="level-btn" data-level="normal">中級<small>特別な読み方をすることば</small></button>
+      <button class="level-btn" data-level="hard">上級<small>大人でも迷う難読漢字</small></button>
+    </div>
+  </section>
+
+  <!-- 問題画面 -->
+  <section id="quiz" hidden>
+    <div class="status"><span id="level-name"></span><span id="progress"></span></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="kanji" id="kanji"></div>
+    <div class="choices" id="choices"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="primary" id="next" hidden>次へ</button>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="result" hidden>
+    <h1>結果</h1>
+    <div class="score" id="score"></div>
+    <p class="comment" id="comment"></p>
+    <ul class="review" id="review"></ul>
+    <div class="actions">
+      <button class="primary" id="retry">もう一度</button>
+      <button id="home">レベルを選び直す</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// 問題データ: w=漢字, a=正しい読み, d=まちがいの選択肢, m=意味
+const QUESTIONS = {
+  easy: [
+    { w: "時計", a: "とけい", d: ["じけい", "ときけい", "じどけい"], m: "時刻をはかる道具" },
+    { w: "果物", a: "くだもの", d: ["かもつ", "はてもの", "かぶつ"], m: "食べられる木の実" },
+    { w: "景色", a: "けしき", d: ["けいしょく", "けいいろ", "かげいろ"], m: "目に映る自然のながめ" },
+    { w: "部屋", a: "へや", d: ["ぶや", "ぶおく", "へおく"], m: "家の中の区切られた空間" },
+    { w: "大人", a: "おとな", d: ["おおひと", "だいにん", "おとこ"], m: "成人した人" },
+    { w: "昨日", a: "きのう", d: ["さくび", "きのひ", "さきひ"], m: "今日の前の日" },
+    { w: "二十歳", a: "はたち", d: ["はつか", "ふたとし", "にとせ"], m: "20才のこと" },
+    { w: "明日", a: "あした", d: ["めいび", "あかひ", "あけび"], m: "今日の次の日" },
+    { w: "野菜", a: "やさい", d: ["のさい", "やな", "のな"], m: "食用にする草や植物" },
+    { w: "下手", a: "へた", d: ["げて", "かしゅ", "へしゅ"], m: "物事がうまくないこと" },
+    { w: "博士", a: "はかせ", d: ["はくせ", "はかじ", "ひろし"], m: "学位のひとつ・物知りな人" },
+    { w: "七夕", a: "たなばた", d: ["しちゆう", "ななゆう", "なのか"], m: "7月7日の星祭り" },
+    { w: "迷子", a: "まいご", d: ["めいこ", "まよいこ", "めいし"], m: "道に迷った子ども" },
+    { w: "土産", a: "みやげ", d: ["とさん", "つちうみ", "みさん"], m: "旅先から持ち帰る品" },
+  ],
+  normal: [
+    { w: "相撲", a: "すもう", d: ["そうぼく", "あいぼく", "すもく"], m: "日本の国技" },
+    { w: "素人", a: "しろうと", d: ["すにん", "もとひと", "しらひと"], m: "専門家でない人" },
+    { w: "玄人", a: "くろうと", d: ["げんじん", "くろひと", "げんにん"], m: "その道の専門家" },
+    { w: "足袋", a: "たび", d: ["そくたい", "あしぶくろ", "たぶくろ"], m: "和服のときに履く靴下" },
+    { w: "雪崩", a: "なだれ", d: ["ゆきくずれ", "せっぽう", "ゆきなだれ"], m: "積もった雪が崩れ落ちること" },
+    { w: "時雨", a: "しぐれ", d: ["じう", "ときあめ", "しう"], m: "秋から冬に降る通り雨" },
+    { w: "心地", a: "ここち", d: ["しんち", "こころじ", "しんじ"], m: "気分・感じ" },
+    { w: "吹雪", a: "ふぶき", d: ["すいせつ", "ふきゆき", "ふせつ"], m: "強い風をともなって降る雪" },
+    { w: "竹刀", a: "しない", d: ["ちくとう", "たけがたな", "しとう"], m: "剣道で使う竹の刀" },
+    { w: "為替", a: "かわせ", d: ["いかえ", "ためがえ", "いたい"], m: "通貨の交換や送金のしくみ" },
+    { w: "小豆", a: "あずき", d: ["しょうず", "こまめ", "おまめ"], m: "あんこの原料になる豆" },
+    { w: "海老", a: "えび", d: ["かいろう", "うみおい", "えろう"], m: "海や川にすむ甲殻類" },
+    { w: "田舎", a: "いなか", d: ["たしゃ", "でんや", "いなや"], m: "都会から離れた土地" },
+    { w: "蚊帳", a: "かや", d: ["かちょう", "ぶんちょう", "かとばり"], m: "蚊を防ぐために吊る網" },
+  ],
+  hard: [
+    { w: "欠伸", a: "あくび", d: ["けっしん", "かけのび", "けつしん"], m: "眠いときに出る大きな呼吸" },
+    { w: "齟齬", a: "そご", d: ["そうご", "しょご", "そきょ"], m: "食い違うこと" },
+    { w: "杜撰", a: "ずさん", d: ["とせん", "もりせん", "とさん"], m: "いい加減で誤りが多いこと" },
+    { w: "凡例", a: "はんれい", d: ["ぼんれい", "ぼんらい", "はんらい"], m: "本の使い方を示した説明" },
+    { w: "続柄", a: "つづきがら", d: ["つづきえ", "ぞくへい", "つづきへい"], m: "親族としての関係" },
+    { w: "漸く", a: "ようやく", d: ["ざんく", "しばらく", "ようよく"], m: "やっと" },
+    { w: "黄昏", a: "たそがれ", d: ["きぐれ", "おうこん", "こうはん"], m: "夕暮れ" },
+    { w: "長閑", a: "のどか", d: ["ちょうかん", "ながしず", "ちょうけん"], m: "穏やかでのんびりした様子" },
+    { w: "松明", a: "たいまつ", d: ["しょうめい", "まつあかり", "しょうみょう"], m: "手に持って照らす火" },
+    { w: "陽炎", a: "かげろう", d: ["ようえん", "ひのほのお", "ようか"], m: "地面から立ちのぼる空気の揺らめき" },
+    { w: "灰汁", a: "あく", d: ["はいじる", "かいじゅう", "はいじゅう"], m: "食材から出るえぐみ" },
+    { w: "微睡む", a: "まどろむ", d: ["びすいむ", "まどむ", "ほほえむ"], m: "うとうとと浅く眠る" },
+    { w: "蔑ろ", a: "ないがしろ", d: ["さげすみろ", "べつろ", "なおざり"], m: "軽んじて粗末に扱うこと" },
+    { w: "強ち", a: "あながち", d: ["つよち", "ごうち", "しいち"], m: "必ずしも(〜ない)" },
+  ],
+};
+const LEVEL_NAMES = { easy: "初級", normal: "中級", hard: "上級" };
+const ROUND_SIZE = 10;
+
+const $ = (id) => document.getElementById(id);
+let level, round, index, score, history;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function show(id) {
+  for (const s of ["start", "quiz", "result"]) $(s).hidden = s !== id;
+}
+
+function startGame(lv) {
+  level = lv;
+  round = shuffle(QUESTIONS[lv]).slice(0, ROUND_SIZE);
+  index = 0;
+  score = 0;
+  history = [];
+  $("level-name").textContent = LEVEL_NAMES[lv];
+  show("quiz");
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = round[index];
+  $("progress").textContent = `${index + 1} / ${round.length}問`;
+  $("bar").style.width = `${(index / round.length) * 100}%`;
+  $("kanji").textContent = q.w;
+  $("feedback").innerHTML = "";
+  $("next").hidden = true;
+  const box = $("choices");
+  box.innerHTML = "";
+  for (const reading of shuffle([q.a, ...q.d])) {
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.textContent = reading;
+    b.onclick = () => answer(b, reading);
+    box.appendChild(b);
+  }
+}
+
+function answer(btn, reading) {
+  const q = round[index];
+  const ok = reading === q.a;
+  if (ok) score++;
+  history.push({ q, ok });
+  for (const b of $("choices").children) {
+    b.disabled = true;
+    if (b.textContent === q.a) b.classList.add("correct");
+  }
+  if (!ok) btn.classList.add("wrong");
+  $("feedback").innerHTML =
+    `<div class="result ${ok ? "ok" : "ng"}">${ok ? "正解!" : "ざんねん…"}</div>` +
+    `<div class="meaning">${q.w}(${q.a}):${q.m}</div>`;
+  $("bar").style.width = `${((index + 1) / round.length) * 100}%`;
+  $("next").textContent = index + 1 < round.length ? "次へ" : "結果を見る";
+  $("next").hidden = false;
+  $("next").focus();
+}
+
+function next() {
+  index++;
+  if (index < round.length) renderQuestion();
+  else showResult();
+}
+
+function showResult() {
+  const total = round.length;
+  $("score").textContent = `${score} / ${total}`;
+  const rate = score / total;
+  $("comment").textContent =
+    rate === 1 ? "全問正解!すばらしい!" :
+    rate >= 0.8 ? "よくできました!" :
+    rate >= 0.5 ? "なかなかの実力です。" :
+    "もう一度チャレンジしてみよう!";
+  $("review").innerHTML = history.map(({ q, ok }) =>
+    `<li><span class="w">${q.w}</span><span class="r">${q.a}</span>` +
+    `<span class="mark ${ok ? "ok" : "ng"}">${ok ? "○" : "×"}</span></li>`
+  ).join("");
+  show("result");
+}
+
+document.querySelectorAll(".level-btn").forEach((b) => {
+  b.onclick = () => startGame(b.dataset.level);
+});
+$("next").onclick = next;
+$("retry").onclick = () => startGame(level);
+$("home").onclick = () => show("start");
+</script>
+</body>
+</html>
